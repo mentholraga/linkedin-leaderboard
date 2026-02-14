@@ -38,25 +38,73 @@ const MONTHS = [
   'july', 'august', 'september', 'october', 'november', 'december'
 ];
 
+// 3-letter abbreviations mapped to month index (0-based)
+const MONTH_ABBREVS = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+  jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+};
+
 function coerceNumber(v) {
   if (v === null || typeof v === 'undefined' || v === '') return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 }
 
-function parseHeaderToMonth(header, defaultYear = 2025) {
+/**
+ * Parses a spreadsheet column header into a structured month object.
+ *
+ * Supports formats like:
+ *   "January 2025", "January 2026"  (full name + 4-digit year)
+ *   "Jan 2026", "Jan 25"            (abbreviated name + year)
+ *   "jan-26", "feb-26"              (abbreviated + 2-digit year)
+ *
+ * Deliberately returns null (and logs a warning) if no year can be found,
+ * rather than silently defaulting to a hardcoded year — which would cause
+ * data corruption when columns from different years share the same month name.
+ */
+function parseHeaderToMonth(header) {
   if (!header) return null;
   const raw = String(header).trim().toLowerCase();
-  
-  const monthIndex = MONTHS.findIndex(m => raw.includes(m));
-  if (monthIndex >= 0) {
+
+  // Try full month name first (longer strings take priority over abbreviations)
+  let monthIndex = MONTHS.findIndex(m => raw.includes(m));
+
+  // Fall back to 3-letter abbreviation matched as a whole word
+  if (monthIndex < 0) {
+    for (const [abbrev, idx] of Object.entries(MONTH_ABBREVS)) {
+      if (new RegExp(`\\b${abbrev}\\b`).test(raw)) {
+        monthIndex = idx;
+        break;
+      }
+    }
+  }
+
+  if (monthIndex < 0) return null;
+
+  // Prefer a 4-digit year (e.g. 2025, 2026)
+  const fourDigitMatch = raw.match(/\b(20\d{2})\b/);
+  if (fourDigitMatch) {
+    const year = parseInt(fourDigitMatch[1], 10);
     return {
       month: MONTHS[monthIndex],
-      year: defaultYear,
-      sortKey: `${defaultYear}-${String(monthIndex + 1).padStart(2, '0')}`
+      year,
+      sortKey: `${year}-${String(monthIndex + 1).padStart(2, '0')}`
     };
   }
 
+  // Fall back to 2-digit year (e.g. "jan-26" → 2026)
+  const twoDigitMatch = raw.match(/\b(\d{2})\b/);
+  if (twoDigitMatch) {
+    const year = 2000 + parseInt(twoDigitMatch[1], 10);
+    return {
+      month: MONTHS[monthIndex],
+      year,
+      sortKey: `${year}-${String(monthIndex + 1).padStart(2, '0')}`
+    };
+  }
+
+  // No year found — skip this column rather than guessing, to avoid silent data corruption
+  console.warn(`[parseHeaderToMonth] No year found in header "${header}" — column will be skipped. Add a year (e.g. "January 2026") to include it.`);
   return null;
 }
 
@@ -93,11 +141,7 @@ function buildEmployeeFromRow(row, monthCols) {
 function computeOverallMetrics(monthlyFollowers) {
   const sortedKeys = Object.keys(monthlyFollowers).sort();
   if (sortedKeys.length === 0) {
-    return {
-      currentFollowers: 0,
-      absoluteGrowth: 0,
-      growthRate: 0
-    };
+    return { currentFollowers: 0, absoluteGrowth: 0, growthRate: 0 };
   }
 
   const earliest = monthlyFollowers[sortedKeys[0]];
@@ -108,7 +152,7 @@ function computeOverallMetrics(monthlyFollowers) {
 
   return {
     currentFollowers: latest.followers,
-    absoluteGrowth: absoluteGrowth,
+    absoluteGrowth,
     growthRate: +growthRate.toFixed(1)
   };
 }
@@ -124,14 +168,15 @@ function computeMonthlyMetrics(monthlyFollowers) {
     const previous = monthlyFollowers[previousKey];
 
     const monthlyGrowth = current.followers - previous.followers;
-    const monthlyGrowthRate = previous.followers > 0 ? 
-      ((monthlyGrowth / previous.followers) * 100) : 0;
+    const monthlyGrowthRate = previous.followers > 0
+      ? ((monthlyGrowth / previous.followers) * 100)
+      : 0;
 
     monthlyMetrics.push({
       month: current.displayName,
       monthKey: currentKey,
       currentFollowers: current.followers,
-      monthlyGrowth: monthlyGrowth,
+      monthlyGrowth,
       monthlyGrowthRate: +monthlyGrowthRate.toFixed(1)
     });
   }
@@ -139,16 +184,15 @@ function computeMonthlyMetrics(monthlyFollowers) {
   return monthlyMetrics;
 }
 
-// NEW: Simple parser for Business Line Growth sheet
 function parseBusinessLineGrowthSheet(rawValues) {
   const businessLines = [];
-  
+
   if (!rawValues || rawValues.length < 2) return businessLines;
 
   const headers = rawValues[0];
   const dataRows = rawValues.slice(1);
 
-  // Detect month columns (skip first column which is business line name)
+  // Detect month columns (column 0 is the business line name)
   const monthColumns = [];
   for (let i = 1; i < headers.length; i++) {
     const monthData = parseHeaderToMonth(headers[i]);
@@ -157,14 +201,12 @@ function parseBusinessLineGrowthSheet(rawValues) {
     }
   }
 
-  // Process each business line row
   for (const row of dataRows) {
     const businessLineName = row[0] ? String(row[0]).trim() : '';
     if (!businessLineName) continue;
 
     const monthlyFollowers = {};
-    
-    // Read follower counts for each month
+
     for (const { index, monthData } of monthColumns) {
       const value = coerceNumber(row[index]);
       if (value !== null) {
@@ -172,16 +214,15 @@ function parseBusinessLineGrowthSheet(rawValues) {
           followers: value,
           month: monthData.month,
           year: monthData.year,
-          displayName: monthData.month.charAt(0).toUpperCase() + monthData.month.slice(1) + ' ' + monthData.year
+          displayName: `${monthData.month.charAt(0).toUpperCase() + monthData.month.slice(1)} ${monthData.year}`
         };
       }
     }
 
-    // Calculate metrics
     if (Object.keys(monthlyFollowers).length > 0) {
       const metrics = computeOverallMetrics(monthlyFollowers);
       const monthlyMetrics = computeMonthlyMetrics(monthlyFollowers);
-      
+
       if (monthlyMetrics.length > 0) {
         const latest = monthlyMetrics[monthlyMetrics.length - 1];
         metrics.monthlyGrowth = latest.monthlyGrowth;
@@ -190,9 +231,9 @@ function parseBusinessLineGrowthSheet(rawValues) {
 
       businessLines.push({
         name: businessLineName,
-        monthlyFollowers: monthlyFollowers,
-        metrics: metrics,
-        monthlyMetrics: monthlyMetrics,
+        monthlyFollowers,
+        metrics,
+        monthlyMetrics,
         employeeCount: 0
       });
     }
@@ -287,16 +328,16 @@ function rowsToObjects(headers, rows) {
 
 function buildEmployeesPayload(employeeSheet, businessLineGrowthValues) {
   const { headers, rows } = employeeSheet;
-  if (!headers.length) return { 
-    employees: [], 
-    businessLines: [], 
-    summary: { 
-      lastUpdated: new Date().toISOString(), 
-      totalEmployees: 0, 
-      avgGrowthRate: 0, 
-      topGrower: null, 
-      totalFollowers: 0 
-    } 
+  if (!headers.length) return {
+    employees: [],
+    businessLines: [],
+    summary: {
+      lastUpdated: new Date().toISOString(),
+      totalEmployees: 0,
+      avgGrowthRate: 0,
+      topGrower: null,
+      totalFollowers: 0
+    }
   };
 
   const monthCols = detectMonthColumns(headers);
@@ -311,15 +352,13 @@ function buildEmployeesPayload(employeeSheet, businessLineGrowthValues) {
     if (status && status.toLowerCase() !== 'active') continue;
 
     const e = buildEmployeeFromRow(row, monthCols);
-    
     if (Object.keys(e.monthlyFollowers).length === 0) continue;
-    
+
     e.metrics = computeOverallMetrics(e.monthlyFollowers);
     e.monthlyMetrics = computeMonthlyMetrics(e.monthlyFollowers);
     employees.push(e);
   }
 
-  // Process business lines from new simple sheet
   let businessLines = [];
   if (businessLineGrowthValues) {
     businessLines = parseBusinessLineGrowthSheet(businessLineGrowthValues);
@@ -354,16 +393,16 @@ module.exports = async function handler(req, res) {
 
   try {
     const employeeSheet = await getEmployeesSheet();
-    
+
     let businessLineGrowthValues = null;
     try {
       businessLineGrowthValues = await getBusinessLineGrowthSheet();
     } catch (err) {
       console.warn('Business line growth sheet not available:', err.message);
     }
-    
+
     const payload = buildEmployeesPayload(employeeSheet, businessLineGrowthValues);
-    
+
     return res.status(200).json({
       employees: payload.employees,
       businessLines: payload.businessLines || [],
