@@ -1,17 +1,20 @@
 {
   "name": "linkedin-leaderboard",
   "version": "1.0.0",
-  "description": "LinkedIn follower growth leaderboard",
+  "description": "LinkedIn Growth Leaderboard",
   "main": "index.js",
   "scripts": {
-    "dev": "vercel dev",
-    "build": "echo 'No build step required'",
-    "start": "vercel dev"
+    "dev": "npx vercel dev",
+    "build": "npx vercel build",
+    "start": "npx vercel dev"
   },
   "dependencies": {
-    "googleapis": "^128.0.0"
+    "googleapis": "^134.0.0"
   },
   "devDependencies": {
-    "@vercel/node": "^2.3.0"
+    "@vercel/node": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }
