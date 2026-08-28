@@ -242,7 +242,7 @@
       display: grid;
       align-items: center;
       gap: 16px;
-      grid-template-columns: 56px 1fr 120px;
+      grid-template-columns: 56px 1fr 90px 90px 90px 90px;
       padding: 16px 20px;
     }
 
@@ -338,7 +338,19 @@
     .metric {
       text-align: center;
       font-weight: 800;
+      color: rgba(0, 0, 0, 0.6);
+    }
+
+    .metric.sorted {
       color: #22daae;
+    }
+
+    .leaderboard-header .metric-col.sorted {
+      color: #22daae;
+    }
+
+    .metric-col {
+      text-align: center;
     }
 
     .no-data {
@@ -366,6 +378,12 @@
         grid-template-columns: 1fr;
       }
 
+      .leaderboard-header, .row {
+        grid-template-columns: 40px 1fr 60px 60px 60px 60px;
+        gap: 8px;
+        padding: 12px 10px;
+      }
+
       .view-toggle {
         flex-direction: column;
       }
@@ -389,7 +407,7 @@
 
     <section class="controls">
       <div class="control">
-        <label for="metric">Ranking by</label>
+        <label for="metric">Sort by</label>
         <select id="metric">
           <option value="posts">Posts</option>
           <option value="likes">Likes</option>
@@ -436,11 +454,14 @@
       </section>
 
       <section class="panel">
-        <h2 id="boardTitle">Posts Leaderboard</h2>
+        <h2 id="boardTitle">Engagement Leaderboard</h2>
         <div class="leaderboard-header">
           <div>Rank</div>
           <div>Employee</div>
-          <div id="metricHeader">Posts</div>
+          <div class="metric-col" id="colPosts">Posts</div>
+          <div class="metric-col" id="colLikes">Likes</div>
+          <div class="metric-col" id="colComments">Comments</div>
+          <div class="metric-col" id="colShares">Shares</div>
         </div>
         <div id="board"></div>
       </section>
@@ -555,15 +576,14 @@
     function renderBoard() {
       const metric = document.getElementById('metric').value;
       const board = document.getElementById('board');
-      const headerMap = {
-        posts: { title: 'Posts Leaderboard', header: 'Posts' },
-        likes: { title: 'Likes Leaderboard', header: 'Likes' },
-        comments: { title: 'Comments Leaderboard', header: 'Comments' },
-        shares: { title: 'Shares Leaderboard', header: 'Shares' }
-      };
+      const labelMap = { posts: 'Posts', likes: 'Likes', comments: 'Comments', shares: 'Shares' };
 
-      document.getElementById('boardTitle').textContent = headerMap[metric].title;
-      document.getElementById('metricHeader').textContent = headerMap[metric].header;
+      document.getElementById('boardTitle').textContent = `Engagement Leaderboard (sorted by ${labelMap[metric]})`;
+
+      ['posts', 'likes', 'comments', 'shares'].forEach(m => {
+        document.getElementById(`col${m.charAt(0).toUpperCase()}${m.slice(1)}`)
+          .classList.toggle('sorted', m === metric);
+      });
 
       let rows = getFilteredEmployees()
         .sort((a, b) => (b.metrics?.[metric] ?? 0) - (a.metrics?.[metric] ?? 0));
@@ -575,11 +595,12 @@
 
       const html = rows.map((e, i) => {
         const rankClass = i < 3 ? ` rank-${i + 1}` : '';
-        const val = Number(e.metrics?.[metric] ?? 0);
 
         const nameHtml = e.linkedinProfile
           ? `<a href="${e.linkedinProfile}" target="_blank" rel="noopener noreferrer">${safeStr(e.firstName)} ${safeStr(e.lastName)}</a>`
           : `<div>${safeStr(e.firstName)} ${safeStr(e.lastName)}</div>`;
+
+        const metricCell = (m) => `<div class="metric${m === metric ? ' sorted' : ''}">${fmtInt(e.metrics?.[m] ?? 0)}</div>`;
 
         return `
           <div class="row${rankClass}">
@@ -588,7 +609,10 @@
               ${nameHtml}
               <div class="subtle">${safeStr(e.businessLine || 'Unassigned')}</div>
             </div>
-            <div class="metric">${fmtInt(val)}</div>
+            ${metricCell('posts')}
+            ${metricCell('likes')}
+            ${metricCell('comments')}
+            ${metricCell('shares')}
           </div>
         `;
       }).join('');
