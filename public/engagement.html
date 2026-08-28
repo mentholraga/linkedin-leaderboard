@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>LinkedIn Engagement Leaderboard</title>
+  <meta name="description" content="Track LinkedIn posting engagement across teams with an interactive leaderboard." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      background: #ffffff;
+      color: #000000;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    /* View Toggle (page nav) */
+    .view-toggle {
+      display: flex;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 24px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      border: 1px solid #e5e7eb;
+    }
+
+    .toggle-option {
+      flex: 1;
+      padding: 12px 24px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      color: rgba(0, 0, 0, 0.7);
+      transition: all 0.2s ease;
+    }
+
+    .toggle-option.active {
+      background: linear-gradient(135deg, #22daae, rgba(34, 218, 174, 0.8));
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(34, 218, 174, 0.3);
+    }
+
+    .toggle-option:hover:not(.active) {
+      background: rgba(34, 218, 174, 0.1);
+      color: #000000;
+    }
+
+    a.toggle-option {
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .header {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      color: #000000;
+      padding: 32px;
+      margin-bottom: 32px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .header h1 {
+      font-size: 32px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #22daae, #ff4dd8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header p {
+      color: rgba(0, 0, 0, 0.7);
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    .last-updated {
+      font-size: 14px;
+      color: rgba(0, 0, 0, 0.5);
+      margin-top: 12px;
+      font-weight: 400;
+    }
+
+    /* Controls */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .control {
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      border: 1px solid #e5e7eb;
+    }
+
+    .control label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #000000;
+      font-size: 14px;
+    }
+
+    select, button {
+      width: 100%;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 12px 16px;
+      font-weight: 500;
+      font-size: 14px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    select {
+      background: #ffffff;
+      color: #000000;
+      cursor: pointer;
+    }
+
+    select:focus {
+      outline: none;
+      border-color: #22daae;
+      box-shadow: 0 0 0 3px rgba(34, 218, 174, 0.1);
+    }
+
+    button {
+      background: linear-gradient(135deg, #ff4dd8, rgba(255, 77, 216, 0.8));
+      color: #ffffff;
+      cursor: pointer;
+      border: none;
+      font-weight: 600;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(255, 77, 216, 0.3);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Error and loading states */
+    .error {
+      display: none;
+      background: #ff4dd8;
+      color: #ffffff;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      border: 1px solid #ff4dd8;
+    }
+
+    .loading {
+      color: rgba(0, 0, 0, 0.5);
+      text-align: center;
+      padding: 40px;
+      font-size: 16px;
+    }
+
+    /* Stats grid */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat {
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 6px;
+      text-align: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      border: 1px solid #e5e7eb;
+    }
+
+    .stat .num {
+      font-size: 28px;
+      font-weight: 800;
+      color: #22daae;
+      margin-bottom: 4px;
+    }
+
+    .stat .lbl {
+      color: rgba(0, 0, 0, 0.5);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    /* Panel styles */
+    .panel {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+      margin-bottom: 24px;
+      border: 1px solid #e5e7eb;
+    }
+
+    .panel h2 {
+      font-size: 20px;
+      margin-bottom: 20px;
+      font-weight: 600;
+      color: #000000;
+    }
+
+    /* Leaderboard table styles */
+    .leaderboard-header, .row {
+      display: grid;
+      align-items: center;
+      gap: 16px;
+      grid-template-columns: 56px 1fr 120px;
+      padding: 16px 20px;
+    }
+
+    .leaderboard-header {
+      color: rgba(0, 0, 0, 0.5);
+      font-weight: 700;
+      border-bottom: 2px solid rgba(34, 218, 174, 0.1);
+      margin-bottom: 8px;
+      background: #f8f9fa;
+      border-radius: 6px;
+    }
+
+    .row {
+      border-radius: 6px;
+      transition: all 0.2s ease;
+      border-left: 4px solid transparent;
+      margin-bottom: 8px;
+      border: 1px solid #f3f4f6;
+    }
+
+    .row:hover {
+      background: rgba(34, 218, 174, 0.1);
+      transform: translateX(4px);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      border-color: #22daae;
+    }
+
+    .row.rank-1 {
+      background: linear-gradient(45deg, rgba(34, 218, 174, 0.1), rgba(34, 218, 174, 0.05));
+      border-left-color: #22daae;
+    }
+
+    .row.rank-2 {
+      background: linear-gradient(45deg, rgba(255, 77, 216, 0.1), rgba(255, 77, 216, 0.05));
+      border-left-color: #ff4dd8;
+    }
+
+    .row.rank-3 {
+      background: linear-gradient(45deg, rgba(255, 169, 1, 0.1), rgba(255, 169, 1, 0.05));
+      border-left-color: #ffa901;
+    }
+
+    .rank {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #f8f9fa;
+      color: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 18px;
+      border: 1px solid #e5e7eb;
+    }
+
+    .row.rank-1 .rank {
+      color: #ffffff;
+      background: #22daae;
+      border-color: #22daae;
+    }
+
+    .row.rank-2 .rank {
+      color: #ffffff;
+      background: #ff4dd8;
+      border-color: #ff4dd8;
+    }
+
+    .row.rank-3 .rank {
+      color: #ffffff;
+      background: #ffa901;
+      border-color: #ffa901;
+    }
+
+    .name a, .name div {
+      font-weight: 700;
+      color: #000000;
+      text-decoration: none;
+    }
+
+    .name a:hover {
+      color: #22daae;
+      text-decoration: underline;
+    }
+
+    .subtle {
+      color: rgba(0, 0, 0, 0.5);
+      font-size: 13px;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+
+    .metric {
+      text-align: center;
+      font-weight: 800;
+      color: #22daae;
+    }
+
+    .no-data {
+      color: rgba(0, 0, 0, 0.5);
+      font-style: italic;
+      text-align: center;
+      padding: 40px;
+      font-size: 16px;
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        padding: 16px;
+      }
+
+      .header {
+        padding: 24px 20px;
+      }
+
+      .header h1 {
+        font-size: 24px;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .view-toggle {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="view-toggle" aria-label="Leaderboard pages">
+      <a href="/" class="toggle-option">Follower Growth</a>
+      <a href="/engagement.html" class="toggle-option active">Engagement</a>
+    </nav>
+
+    <header class="header">
+      <h1>LinkedIn Engagement Leaderboard</h1>
+      <p>Track posting activity and engagement across teams</p>
+      <div class="last-updated" id="lastUpdated"></div>
+    </header>
+
+    <div id="error" class="error"></div>
+
+    <section class="controls">
+      <div class="control">
+        <label for="metric">Ranking by</label>
+        <select id="metric">
+          <option value="posts">Posts</option>
+          <option value="likes">Likes</option>
+          <option value="comments">Comments</option>
+          <option value="shares">Shares</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="team">Business Line</label>
+        <select id="team">
+          <option value="all">All Teams</option>
+        </select>
+      </div>
+      <div class="control">
+        <label>&nbsp;</label>
+        <button id="refresh">Refresh Data</button>
+      </div>
+    </section>
+
+    <div id="loading" class="loading">Loading leaderboard data…</div>
+
+    <main id="main" style="display:none">
+      <section class="stats">
+        <article class="stat">
+          <div class="num" id="statTotal">-</div>
+          <div class="lbl">Active Employees</div>
+        </article>
+        <article class="stat">
+          <div class="num" id="statPosts">-</div>
+          <div class="lbl">Total Posts</div>
+        </article>
+        <article class="stat">
+          <div class="num" id="statLikes">-</div>
+          <div class="lbl">Total Likes</div>
+        </article>
+        <article class="stat">
+          <div class="num" id="statComments">-</div>
+          <div class="lbl">Total Comments</div>
+        </article>
+        <article class="stat">
+          <div class="num" id="statShares">-</div>
+          <div class="lbl">Total Shares</div>
+        </article>
+      </section>
+
+      <section class="panel">
+        <h2 id="boardTitle">Posts Leaderboard</h2>
+        <div class="leaderboard-header">
+          <div>Rank</div>
+          <div>Employee</div>
+          <div id="metricHeader">Posts</div>
+        </div>
+        <div id="board"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const API_BASE = '/api';
+    let EMPLOYEES = [];
+    let SUMMARY = {};
+
+    // ---------- Utilities ----------
+    const fmtInt = (n) => Number(n || 0).toLocaleString();
+    const safeStr = (s) => (s == null ? '' : String(s));
+
+    function setLoading(on) {
+      document.getElementById('loading').style.display = on ? 'block' : 'none';
+      document.getElementById('main').style.display = on ? 'none' : 'block';
+      document.getElementById('refresh').disabled = on;
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('error');
+      box.textContent = msg;
+      box.style.display = 'block';
+    }
+    function hideError() {
+      document.getElementById('error').style.display = 'none';
+    }
+
+    // ---------- Data fetch + normalization ----------
+    async function fetchData() {
+      setLoading(true);
+      hideError();
+      try {
+        const res = await fetch(`${API_BASE}/engagement`, { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) throw new Error(`HTTP ${res.status} – ${res.statusText}`);
+        const data = await res.json();
+
+        EMPLOYEES = Array.isArray(data.employees) ? data.employees : [];
+        SUMMARY = data.summary || {};
+
+        EMPLOYEES = EMPLOYEES.map(e => {
+          const firstName = e.firstName ?? '';
+          const lastName = e.lastName ?? '';
+          const businessLine = e.businessLine ?? 'Unassigned';
+          const linkedinProfile = e.linkedinProfile ?? '';
+
+          const rawMetrics = e.metrics && typeof e.metrics === 'object' ? e.metrics : {};
+          const metrics = {
+            posts: Number(rawMetrics.posts ?? 0),
+            likes: Number(rawMetrics.likes ?? 0),
+            comments: Number(rawMetrics.comments ?? 0),
+            shares: Number(rawMetrics.shares ?? 0)
+          };
+
+          return { firstName, lastName, businessLine, linkedinProfile, metrics };
+        });
+
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        showError(`Failed to load data: ${err.message}`);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // ---------- Rendering ----------
+    function renderAll() {
+      populateTeamFilter();
+      renderStats();
+      renderBoard();
+      renderLastUpdated();
+    }
+
+    function renderLastUpdated() {
+      const el = document.getElementById('lastUpdated');
+      const ts = SUMMARY.lastUpdated ? new Date(SUMMARY.lastUpdated) : null;
+      el.textContent = ts ? `Last updated: ${ts.toLocaleString()}` : '';
+    }
+
+    function renderStats() {
+      document.getElementById('statTotal').textContent = fmtInt(SUMMARY.totalEmployees || EMPLOYEES.length || 0);
+      document.getElementById('statPosts').textContent = fmtInt(SUMMARY.totalPosts || 0);
+      document.getElementById('statLikes').textContent = fmtInt(SUMMARY.totalLikes || 0);
+      document.getElementById('statComments').textContent = fmtInt(SUMMARY.totalComments || 0);
+      document.getElementById('statShares').textContent = fmtInt(SUMMARY.totalShares || 0);
+    }
+
+    function populateTeamFilter() {
+      const sel = document.getElementById('team');
+      while (sel.children.length > 1) sel.removeChild(sel.lastChild);
+
+      const lines = [...new Set(EMPLOYEES.map(e => e.businessLine).filter(Boolean))].sort();
+      lines.forEach(line => {
+        const opt = document.createElement('option');
+        opt.value = line.toLowerCase();
+        opt.textContent = line;
+        sel.appendChild(opt);
+      });
+    }
+
+    function getFilteredEmployees() {
+      const teamVal = document.getElementById('team').value;
+      const list = (teamVal === 'all')
+        ? EMPLOYEES
+        : EMPLOYEES.filter(e => (e.businessLine || '').toLowerCase().includes(teamVal));
+      return [...list];
+    }
+
+    function renderBoard() {
+      const metric = document.getElementById('metric').value;
+      const board = document.getElementById('board');
+      const headerMap = {
+        posts: { title: 'Posts Leaderboard', header: 'Posts' },
+        likes: { title: 'Likes Leaderboard', header: 'Likes' },
+        comments: { title: 'Comments Leaderboard', header: 'Comments' },
+        shares: { title: 'Shares Leaderboard', header: 'Shares' }
+      };
+
+      document.getElementById('boardTitle').textContent = headerMap[metric].title;
+      document.getElementById('metricHeader').textContent = headerMap[metric].header;
+
+      let rows = getFilteredEmployees()
+        .sort((a, b) => (b.metrics?.[metric] ?? 0) - (a.metrics?.[metric] ?? 0));
+
+      if (!rows.length) {
+        board.innerHTML = '<div class="no-data">No data available for selected filters.</div>';
+        return;
+      }
+
+      const html = rows.map((e, i) => {
+        const rankClass = i < 3 ? ` rank-${i + 1}` : '';
+        const val = Number(e.metrics?.[metric] ?? 0);
+
+        const nameHtml = e.linkedinProfile
+          ? `<a href="${e.linkedinProfile}" target="_blank" rel="noopener noreferrer">${safeStr(e.firstName)} ${safeStr(e.lastName)}</a>`
+          : `<div>${safeStr(e.firstName)} ${safeStr(e.lastName)}</div>`;
+
+        return `
+          <div class="row${rankClass}">
+            <div class="rank">${i + 1}</div>
+            <div class="name">
+              ${nameHtml}
+              <div class="subtle">${safeStr(e.businessLine || 'Unassigned')}</div>
+            </div>
+            <div class="metric">${fmtInt(val)}</div>
+          </div>
+        `;
+      }).join('');
+
+      board.innerHTML = html;
+    }
+
+    // ---------- Events ----------
+    document.getElementById('metric').addEventListener('change', renderBoard);
+    document.getElementById('team').addEventListener('change', renderBoard);
+    document.getElementById('refresh').addEventListener('click', fetchData);
+
+    // ---------- Init ----------
+    document.addEventListener('DOMContentLoaded', () => {
+      fetchData();
+      setInterval(fetchData, 5 * 60 * 1000);
+    });
+  </script>
+</body>
+</html>
