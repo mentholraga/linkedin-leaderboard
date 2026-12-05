@@ -98,6 +98,13 @@
       color: #000000;
     }
 
+    a.toggle-option {
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
     /* Controls */
     .controls {
       display: grid; 
@@ -417,6 +424,11 @@
 </head>
 <body>
   <div class="container">
+    <nav class="view-toggle" aria-label="Leaderboard pages">
+      <a href="/" class="toggle-option active">Follower Growth</a>
+      <a href="/engagement.html" class="toggle-option">Engagement</a>
+    </nav>
+
     <header class="header">
       <h1>LinkedIn Growth Leaderboard</h1>
       <p>Track individual and business line LinkedIn network growth performance</p>
